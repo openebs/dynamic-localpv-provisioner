@@ -192,7 +192,7 @@ func (p *Provisioner) createInitPod(ctx context.Context, pOpts *HelperPodOptions
 		return err
 	}
 
-	if err := p.exitPod(ctx, config.podName+"-"+config.pOpts.name); err != nil {
+	if err := p.exitPod(ctx, config.podName+"-"+config.pOpts.name, true); err != nil {
 		return err
 	}
 
@@ -242,7 +242,7 @@ func (p *Provisioner) createCleanupPod(ctx context.Context, pOpts *HelperPodOpti
 		return err
 	}
 
-	if err := p.exitPod(ctx, config.podName+"-"+config.pOpts.name); err != nil {
+	if err := p.exitPod(ctx, config.podName+"-"+config.pOpts.name, false); err != nil {
 		return err
 	}
 	return nil
@@ -306,7 +306,7 @@ func (p *Provisioner) createQuotaPod(ctx context.Context, pOpts *HelperPodOption
 		return err
 	}
 
-	if err := p.exitPod(ctx, config.podName+"-"+config.pOpts.name); err != nil {
+	if err := p.exitPod(ctx, config.podName+"-"+config.pOpts.name, true); err != nil {
 		return err
 	}
 
@@ -365,7 +365,12 @@ func (p *Provisioner) launchPod(ctx context.Context, config podConfig) (*corev1.
 	return hPod, err
 }
 
-func (p *Provisioner) exitPod(ctx context.Context, hPodName string) error {
+// exitPod waits for the helper pod to complete and deletes it afterwards.
+// On failure or timeout the returned error describes the last observed state
+// of the pod. The output of the helper container is left out of that
+// description unless includeOutput is set, for helpers whose output may
+// contain names of files that belong to the volume's tenant.
+func (p *Provisioner) exitPod(ctx context.Context, hPodName string, includeOutput bool) error {
 	log := klog.FromContext(ctx)
 	defer func() {
 		e := p.kubeClient.CoreV1().Pods(p.namespace).Delete(ctx, hPodName, metav1.DeleteOptions{})
@@ -374,36 +379,49 @@ func (p *Provisioner) exitPod(ctx context.Context, hPodName string) error {
 		}
 	}()
 
-	//Wait for the helper pod to complete it job and exit
-	var checkPod *corev1.Pod
-	for i := 0; i < CmdTimeoutCounts; i++ {
-		var err error
-		checkPod, err = p.kubeClient.CoreV1().Pods(p.namespace).Get(ctx, hPodName, metav1.GetOptions{})
-		if err != nil {
-			return err
-		} else if checkPod.Status.Phase == corev1.PodSucceeded {
-			return nil
-		} else {
-			// Currently we use `RestartPolicyNever`, if this changes we may need a different logic here, ex: x many restarts.
-			if checkPod.Spec.RestartPolicy == corev1.RestartPolicyNever && checkPod.Status.Phase == corev1.PodFailed {
-				return errors.Errorf("pod %v has failed: %s", checkPod.Name, describeHelperPodStatus(checkPod))
-			}
+	//Wait for the helper pod to complete it job and exit.
+	//The pod is read once more after the last wait, so that a state reached
+	//during that interval is reported too.
+	var lastPod *corev1.Pod
+	for i := 0; i <= CmdTimeoutCounts; i++ {
+		if i > 0 {
+			time.Sleep(1 * time.Second)
 		}
-		time.Sleep(1 * time.Second)
-	}
-	if checkPod == nil {
-		return errors.Errorf("create process timeout after %v seconds", CmdTimeoutCounts)
+		checkPod, err := p.kubeClient.CoreV1().Pods(p.namespace).Get(ctx, hPodName, metav1.GetOptions{})
+		if err != nil {
+			if lastPod != nil {
+				return errors.Wrapf(err, "pod %v status before the failure: %s",
+					hPodName, describeHelperPodStatus(lastPod, includeOutput))
+			}
+			return err
+		}
+		lastPod = checkPod
+		if checkPod.Status.Phase == corev1.PodSucceeded {
+			return nil
+		}
+		// Currently we use `RestartPolicyNever`, if this changes we may need a different logic here, ex: x many restarts.
+		if checkPod.Spec.RestartPolicy == corev1.RestartPolicyNever && checkPod.Status.Phase == corev1.PodFailed {
+			return errors.Errorf("pod %v has failed: %s", checkPod.Name, describeHelperPodStatus(checkPod, includeOutput))
+		}
 	}
 	return errors.Errorf("create process timeout after %v seconds, pod %v status: %s",
-		CmdTimeoutCounts, checkPod.Name, describeHelperPodStatus(checkPod))
+		CmdTimeoutCounts, lastPod.Name, describeHelperPodStatus(lastPod, includeOutput))
 }
 
 // describeHelperPodStatus summarizes why a helper pod has not succeeded, i.e.
 // the pod phase, the reason it could not be scheduled and the state of its
 // containers. The helper pod is deleted once it exits or times out, so this
 // is the only place where the cause of a failure is visible to the user.
-func describeHelperPodStatus(hPod *corev1.Pod) string {
+// The termination message of a container is the tail of its output, and is
+// only included if includeOutput is set.
+func describeHelperPodStatus(hPod *corev1.Pod, includeOutput bool) string {
 	details := []string{fmt.Sprintf("phase %v", hPod.Status.Phase)}
+	if hPod.Spec.NodeName != "" {
+		details = append(details, "node "+hPod.Spec.NodeName)
+	}
+	if hPod.DeletionTimestamp != nil {
+		details = append(details, "pod is being deleted")
+	}
 	if hPod.Status.Reason != "" || hPod.Status.Message != "" {
 		details = append(details, formatReason("pod", hPod.Status.Reason, hPod.Status.Message))
 	}
@@ -412,35 +430,54 @@ func describeHelperPodStatus(hPod *corev1.Pod) string {
 			details = append(details, formatReason("not scheduled", condition.Reason, condition.Message))
 		}
 	}
-	for _, status := range hPod.Status.ContainerStatuses {
+	// Init containers can be injected into the helper pod, e.g. by an admission webhook.
+	details = appendContainerDetails(details, "init container", hPod.Status.InitContainerStatuses, includeOutput)
+	details = appendContainerDetails(details, "container", hPod.Status.ContainerStatuses, includeOutput)
+	return strings.Join(details, "; ")
+}
+
+func appendContainerDetails(details []string, kind string, statuses []corev1.ContainerStatus, includeOutput bool) []string {
+	for _, status := range statuses {
+		if status.State.Running != nil {
+			details = append(details, fmt.Sprintf("%v %v running", kind, status.Name))
+		}
 		if waiting := status.State.Waiting; waiting != nil {
 			details = append(details, formatReason(
-				fmt.Sprintf("container %v waiting", status.Name), waiting.Reason, waiting.Message))
+				fmt.Sprintf("%v %v waiting", kind, status.Name), waiting.Reason, waiting.Message))
 		}
 		if terminated := status.State.Terminated; terminated != nil {
+			message := terminated.Message
+			if !includeOutput {
+				message = ""
+			}
 			details = append(details, formatReason(
-				fmt.Sprintf("container %v terminated with exit code %d", status.Name, terminated.ExitCode),
-				terminated.Reason, terminated.Message))
+				fmt.Sprintf("%v %v terminated with exit code %d", kind, status.Name, terminated.ExitCode),
+				terminated.Reason, message))
 		}
 	}
-	return strings.Join(details, "; ")
+	return details
 }
 
 // formatReason appends the non-empty reason and message to the given prefix.
 // The message is collapsed into a single line and capped, as it may be the
 // tail of the helper command's output and ends up in the PVC/PV events.
+// The cause can be at either end of a message, so the middle is dropped.
 func formatReason(prefix, reason, message string) string {
 	if reason != "" {
 		prefix += ": " + reason
 	}
 	if message = strings.Join(strings.Fields(message), " "); message != "" {
 		if len(message) > maxHelperPodMessageLen {
-			cut := maxHelperPodMessageLen
+			head := maxHelperPodMessageLen / 2
 			// Do not split a multi-byte character.
-			for cut > 0 && !utf8.RuneStart(message[cut]) {
-				cut--
+			for head > 0 && !utf8.RuneStart(message[head]) {
+				head--
 			}
-			message = message[:cut] + "..."
+			tail := len(message) - maxHelperPodMessageLen/2
+			for tail < len(message) && !utf8.RuneStart(message[tail]) {
+				tail++
+			}
+			message = message[:head] + "..." + message[tail:]
 		}
 		prefix += ": " + message
 	}
