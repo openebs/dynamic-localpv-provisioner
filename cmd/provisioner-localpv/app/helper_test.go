@@ -137,9 +137,13 @@ func TestExitPod(t *testing.T) {
 
 	tests := map[string]struct {
 		status corev1.PodStatus
+		// hideOutput leaves the output of the helper container out of the error.
+		hideOutput bool
 		// wantErr lists the substrings expected in the returned error;
 		// a nil wantErr expects no error.
 		wantErr []string
+		// notWantErr lists the substrings that must not be in the returned error.
+		notWantErr []string
 	}{
 		"helper pod succeeds": {
 			status: corev1.PodStatus{Phase: corev1.PodSucceeded},
@@ -162,6 +166,46 @@ func TestExitPod(t *testing.T) {
 				"container local-path-init terminated with exit code 1: Error: " +
 					"mkdir: can't create directory '/data/pvc-1': Read-only file system",
 			},
+		},
+		"helper pod output is left out when asked": {
+			hideOutput: true,
+			status: corev1.PodStatus{
+				Phase: corev1.PodFailed,
+				ContainerStatuses: []corev1.ContainerStatus{{
+					Name: "local-path-cleanup",
+					State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
+						ExitCode: 1,
+						Reason:   "Error",
+						Message:  "rm: can't remove '/data/pvc-1/tenant-secret.txt'\n",
+					}},
+				}},
+			},
+			wantErr: []string{
+				"container local-path-cleanup terminated with exit code 1: Error",
+			},
+			notWantErr: []string{"tenant-secret"},
+		},
+		"helper pod init container cannot be pulled": {
+			status: corev1.PodStatus{
+				Phase: corev1.PodPending,
+				InitContainerStatuses: []corev1.ContainerStatus{{
+					Name: "injected",
+					State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{
+						Reason: "ErrImagePull",
+					}},
+				}},
+			},
+			wantErr: []string{"init container injected waiting: ErrImagePull"},
+		},
+		"helper pod keeps running": {
+			status: corev1.PodStatus{
+				Phase: corev1.PodRunning,
+				ContainerStatuses: []corev1.ContainerStatus{{
+					Name:  "local-path-init",
+					State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
+				}},
+			},
+			wantErr: []string{"phase Running", "node node-one", "container local-path-init running"},
 		},
 		"helper pod is evicted": {
 			status: corev1.PodStatus{
@@ -215,12 +259,12 @@ func TestExitPod(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			client := fake.NewSimpleClientset(&corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{Name: podName, Namespace: "openebs"},
-				Spec:       corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever},
+				Spec:       corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever, NodeName: "node-one"},
 				Status:     tc.status,
 			})
 			p := &Provisioner{kubeClient: client, namespace: "openebs"}
 
-			err := p.exitPod(context.Background(), podName)
+			err := p.exitPod(context.Background(), podName, !tc.hideOutput)
 			if tc.wantErr == nil && err != nil {
 				t.Fatalf("exitPod() error = %v, want nil", err)
 			}
@@ -230,6 +274,12 @@ func TestExitPod(t *testing.T) {
 			for _, want := range tc.wantErr {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("exitPod() error = %q, want it to contain %q", err, want)
+				}
+			}
+
+			for _, unwanted := range tc.notWantErr {
+				if strings.Contains(err.Error(), unwanted) {
+					t.Errorf("exitPod() error = %q, want it not to contain %q", err, unwanted)
 				}
 			}
 
@@ -261,13 +311,15 @@ func TestFormatReason(t *testing.T) {
 			message: "\n+ set -e\n  mkdir: can't create directory\t'/data/pvc-1'\n\n",
 			want:    "prefix: Error: + set -e mkdir: can't create directory '/data/pvc-1'",
 		},
-		"long message is capped": {
-			message: longOutput,
-			want:    "prefix: " + longOutput[:maxHelperPodMessageLen] + "...",
+		"long message keeps both ends": {
+			message: "head " + longOutput + " tail",
+			want: "prefix: head " + longOutput[:maxHelperPodMessageLen/2-5] + "..." +
+				longOutput[len(longOutput)-maxHelperPodMessageLen/2+5:] + " tail",
 		},
 		"long message is not capped inside a multi-byte character": {
 			message: strings.Repeat("x", maxHelperPodMessageLen-1) + "é",
-			want:    "prefix: " + strings.Repeat("x", maxHelperPodMessageLen-1) + "...",
+			want: "prefix: " + strings.Repeat("x", maxHelperPodMessageLen/2) + "..." +
+				strings.Repeat("x", maxHelperPodMessageLen/2-2) + "é",
 		},
 	}
 	for name, tc := range tests {
