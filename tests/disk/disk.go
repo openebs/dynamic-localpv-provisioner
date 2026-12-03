@@ -122,7 +122,7 @@ func (disk *Disk) CreateFilesystem(fstype string) error {
 	var mkfsCommand string
 	switch fstype {
 	case "minix":
-		mkfsCommand = "mkfs.minix " + disk.DiskPath
+		mkfsCommand = "mkfs.minix -3 " + disk.DiskPath
 	case "ext4":
 		mkfsCommand = "mkfs.ext4 -O quota -E quotatype=prjquota " + disk.DiskPath
 	case "xfs":
