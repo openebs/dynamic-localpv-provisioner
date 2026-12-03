@@ -369,7 +369,8 @@ func (p *Provisioner) launchPod(ctx context.Context, config podConfig) (*corev1.
 // On failure or timeout the returned error describes the last observed state
 // of the pod. The output of the helper container is left out of that
 // description unless includeOutput is set, for helpers whose output may
-// contain names of files that belong to the volume's tenant.
+// contain names of files that belong to the volume's tenant. The description
+// with the output is logged instead in that case.
 func (p *Provisioner) exitPod(ctx context.Context, hPodName string, includeOutput bool) error {
 	log := klog.FromContext(ctx)
 	defer func() {
@@ -378,6 +379,16 @@ func (p *Provisioner) exitPod(ctx context.Context, hPodName string, includeOutpu
 			log.Error(e, "Unable to delete the helper pod")
 		}
 	}()
+
+	// describe summarizes the state of the helper pod for the returned error,
+	// which ends up in the PVC/PV events. The output left out of it is only
+	// logged, as it is gone once the helper pod is deleted.
+	describe := func(hPod *corev1.Pod) string {
+		if !includeOutput {
+			log.Info("Helper pod did not succeed", "pod", hPodName, "status", describeHelperPodStatus(hPod, true))
+		}
+		return describeHelperPodStatus(hPod, includeOutput)
+	}
 
 	//Wait for the helper pod to complete it job and exit.
 	//The pod is read once more after the last wait, so that a state reached
@@ -389,11 +400,15 @@ func (p *Provisioner) exitPod(ctx context.Context, hPodName string, includeOutpu
 		}
 		checkPod, err := p.kubeClient.CoreV1().Pods(p.namespace).Get(ctx, hPodName, metav1.GetOptions{})
 		if err != nil {
-			if lastPod != nil {
-				return errors.Wrapf(err, "pod %v status before the failure: %s",
-					hPodName, describeHelperPodStatus(lastPod, includeOutput))
+			if lastPod == nil {
+				return err
 			}
-			return err
+			if k8serror.IsNotFound(err) {
+				return errors.Errorf("pod %v disappeared while waiting (%v); last status: %s",
+					hPodName, err, describe(lastPod))
+			}
+			return errors.Errorf("unable to get pod %v while waiting (%v); last status: %s",
+				hPodName, err, describe(lastPod))
 		}
 		lastPod = checkPod
 		if checkPod.Status.Phase == corev1.PodSucceeded {
@@ -401,11 +416,11 @@ func (p *Provisioner) exitPod(ctx context.Context, hPodName string, includeOutpu
 		}
 		// Currently we use `RestartPolicyNever`, if this changes we may need a different logic here, ex: x many restarts.
 		if checkPod.Spec.RestartPolicy == corev1.RestartPolicyNever && checkPod.Status.Phase == corev1.PodFailed {
-			return errors.Errorf("pod %v has failed: %s", checkPod.Name, describeHelperPodStatus(checkPod, includeOutput))
+			return errors.Errorf("pod %v has failed: %s", checkPod.Name, describe(checkPod))
 		}
 	}
 	return errors.Errorf("create process timeout after %v seconds, pod %v status: %s",
-		CmdTimeoutCounts, lastPod.Name, describeHelperPodStatus(lastPod, includeOutput))
+		CmdTimeoutCounts, lastPod.Name, describe(lastPod))
 }
 
 // describeHelperPodStatus summarizes why a helper pod has not succeeded, i.e.

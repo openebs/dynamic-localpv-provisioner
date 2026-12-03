@@ -23,11 +23,16 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	k8serror "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
+	"k8s.io/klog/v2"
+	"k8s.io/klog/v2/ktesting"
 )
 
 func TestConvertToK(t *testing.T) {
@@ -137,6 +142,14 @@ func TestExitPod(t *testing.T) {
 
 	tests := map[string]struct {
 		status corev1.PodStatus
+		// deleting marks the helper pod as being deleted.
+		deleting bool
+		// laterStatus, if set, is the status of the helper pod when it is
+		// read again after the first wait.
+		laterStatus *corev1.PodStatus
+		// laterErr, if set, is returned when the helper pod is read again
+		// after the first wait.
+		laterErr error
 		// hideOutput leaves the output of the helper container out of the error.
 		hideOutput bool
 		// wantErr lists the substrings expected in the returned error;
@@ -144,6 +157,8 @@ func TestExitPod(t *testing.T) {
 		wantErr []string
 		// notWantErr lists the substrings that must not be in the returned error.
 		notWantErr []string
+		// wantLog lists the substrings expected in the provisioner log.
+		wantLog []string
 	}{
 		"helper pod succeeds": {
 			status: corev1.PodStatus{Phase: corev1.PodSucceeded},
@@ -184,6 +199,11 @@ func TestExitPod(t *testing.T) {
 				"container local-path-cleanup terminated with exit code 1: Error",
 			},
 			notWantErr: []string{"tenant-secret"},
+			wantLog: []string{
+				"Helper pod did not succeed",
+				"container local-path-cleanup terminated with exit code 1: Error: " +
+					"rm: can't remove '/data/pvc-1/tenant-secret.txt'",
+			},
 		},
 		"helper pod init container cannot be pulled": {
 			status: corev1.PodStatus{
@@ -206,6 +226,59 @@ func TestExitPod(t *testing.T) {
 				}},
 			},
 			wantErr: []string{"phase Running", "node node-one", "container local-path-init running"},
+		},
+		"helper pod is stuck while being deleted": {
+			deleting: true,
+			status:   corev1.PodStatus{Phase: corev1.PodRunning},
+			wantErr: []string{
+				"create process timeout after 1 seconds, pod init-pvc-1 status: " +
+					"phase Running; node node-one; pod is being deleted",
+			},
+		},
+		"helper pod succeeds during the last wait": {
+			status:      corev1.PodStatus{Phase: corev1.PodPending},
+			laterStatus: &corev1.PodStatus{Phase: corev1.PodSucceeded},
+		},
+		"helper pod fails during the last wait": {
+			status: corev1.PodStatus{Phase: corev1.PodPending},
+			laterStatus: &corev1.PodStatus{
+				Phase: corev1.PodFailed,
+				ContainerStatuses: []corev1.ContainerStatus{{
+					Name: "local-path-init",
+					State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
+						ExitCode: 1,
+						Reason:   "Error",
+					}},
+				}},
+			},
+			wantErr: []string{
+				"pod init-pvc-1 has failed: phase Failed; node node-one; " +
+					"container local-path-init terminated with exit code 1: Error",
+			},
+		},
+		"helper pod disappears while waiting": {
+			status: corev1.PodStatus{
+				Phase: corev1.PodPending,
+				ContainerStatuses: []corev1.ContainerStatus{{
+					Name: "local-path-init",
+					State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{
+						Reason: "ContainerCreating",
+					}},
+				}},
+			},
+			laterErr: k8serror.NewNotFound(corev1.Resource("pods"), podName),
+			wantErr: []string{
+				`pod init-pvc-1 disappeared while waiting (pods "init-pvc-1" not found); last status: ` +
+					"phase Pending; node node-one; container local-path-init waiting: ContainerCreating",
+			},
+		},
+		"helper pod cannot be read while waiting": {
+			status:   corev1.PodStatus{Phase: corev1.PodPending},
+			laterErr: k8serror.NewTimeoutError("request did not complete within requested timeout", 1),
+			wantErr: []string{
+				"unable to get pod init-pvc-1 while waiting " +
+					"(Timeout: request did not complete within requested timeout); last status: phase Pending",
+			},
 		},
 		"helper pod is evicted": {
 			status: corev1.PodStatus{
@@ -257,14 +330,36 @@ func TestExitPod(t *testing.T) {
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			client := fake.NewSimpleClientset(&corev1.Pod{
+			helperPod := &corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{Name: podName, Namespace: "openebs"},
 				Spec:       corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever, NodeName: "node-one"},
 				Status:     tc.status,
+			}
+			if tc.deleting {
+				helperPod.DeletionTimestamp = &metav1.Time{Time: time.Now()}
+			}
+			client := fake.NewSimpleClientset(helperPod.DeepCopy())
+			reads := 0
+			client.PrependReactor("get", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+				reads++
+				// The second read of the helper pod is the one after the first wait.
+				if reads != 2 {
+					return false, nil, nil
+				}
+				if tc.laterErr != nil {
+					return true, nil, tc.laterErr
+				}
+				if tc.laterStatus != nil {
+					laterPod := helperPod.DeepCopy()
+					laterPod.Status = *tc.laterStatus
+					return true, laterPod, nil
+				}
+				return false, nil, nil
 			})
+			logger := ktesting.NewLogger(t, ktesting.NewConfig(ktesting.BufferLogs(true)))
 			p := &Provisioner{kubeClient: client, namespace: "openebs"}
 
-			err := p.exitPod(context.Background(), podName, !tc.hideOutput)
+			err := p.exitPod(klog.NewContext(context.Background(), logger), podName, !tc.hideOutput)
 			if tc.wantErr == nil && err != nil {
 				t.Fatalf("exitPod() error = %v, want nil", err)
 			}
@@ -283,7 +378,14 @@ func TestExitPod(t *testing.T) {
 				}
 			}
 
-			_, getErr := client.CoreV1().Pods("openebs").Get(context.Background(), podName, metav1.GetOptions{})
+			logs := logger.GetSink().(ktesting.Underlier).GetBuffer().String()
+			for _, want := range tc.wantLog {
+				if !strings.Contains(logs, want) {
+					t.Errorf("provisioner log = %q, want it to contain %q", logs, want)
+				}
+			}
+
+			_, getErr := client.Tracker().Get(corev1.SchemeGroupVersion.WithResource("pods"), "openebs", podName)
 			if !k8serror.IsNotFound(getErr) {
 				t.Errorf("expected the helper pod to be deleted, got error %v", getErr)
 			}
@@ -316,10 +418,12 @@ func TestFormatReason(t *testing.T) {
 			want: "prefix: head " + longOutput[:maxHelperPodMessageLen/2-5] + "..." +
 				longOutput[len(longOutput)-maxHelperPodMessageLen/2+5:] + " tail",
 		},
-		"long message is not capped inside a multi-byte character": {
-			message: strings.Repeat("x", maxHelperPodMessageLen-1) + "é",
-			want: "prefix: " + strings.Repeat("x", maxHelperPodMessageLen/2) + "..." +
-				strings.Repeat("x", maxHelperPodMessageLen/2-2) + "é",
+		"long message is not cut inside a multi-byte character": {
+			// Both cuts fall on the second byte of an "é", which is dropped whole.
+			message: strings.Repeat("x", maxHelperPodMessageLen/2-1) + "éé" +
+				strings.Repeat("x", maxHelperPodMessageLen/2-1),
+			want: "prefix: " + strings.Repeat("x", maxHelperPodMessageLen/2-1) + "..." +
+				strings.Repeat("x", maxHelperPodMessageLen/2-1),
 		},
 	}
 	for name, tc := range tests {
