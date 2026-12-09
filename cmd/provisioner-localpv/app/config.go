@@ -214,6 +214,11 @@ func (p *Provisioner) GetVolumeConfig(ctx context.Context, pvName string, pvc *c
 		}
 	}
 
+	// The provisioner level defaults are the lowest priority layer, so a
+	// BasePath set on the StorageClass, or on the PVC when the override is
+	// allowed, still wins over OPENEBS_IO_BASE_PATH.
+	pvConfig = MergeConfigs(pvConfig, toConfigs(p.defaultConfig))
+
 	pvConfigMap, err := ConfigToMap(pvConfig)
 	if err != nil {
 		return nil, errors.Wrapf(err, "unable to read volume config: pvc {%v}", pvc.Name)
@@ -595,6 +600,28 @@ type Config struct {
 	Data map[string]RawLiteral `yaml:"data"`
 	// List represents a JSON(YAML) array
 	List []string `yaml:"list"`
+}
+
+// toConfigs converts the provisioner level default configuration into the
+// config type used while merging the StorageClass and PVC cas-config.
+func toConfigs(defaults []mconfig.Config) []Config {
+	configs := make([]Config, 0, len(defaults))
+	for _, d := range defaults {
+		c := Config{
+			Name:    d.Name,
+			Enabled: d.Enabled,
+			Value:   d.Value,
+			List:    d.List,
+		}
+		if d.Data != nil {
+			c.Data = make(map[string]RawLiteral, len(d.Data))
+			for k, v := range d.Data {
+				c.Data[k] = RawLiteral(v)
+			}
+		}
+		configs = append(configs, c)
+	}
+	return configs
 }
 
 // MergeConfig will merge configuration fields
