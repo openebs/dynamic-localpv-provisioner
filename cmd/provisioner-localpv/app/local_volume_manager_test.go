@@ -231,7 +231,7 @@ func TestApplyQuotaDefaultsLimitsToPVCSize(t *testing.T) {
 
 	// Stub sh records the script it is asked to run ("sh -c <script>").
 	stub := "#!/bin/sh\n" +
-		"printf '%s' \"$2\" > " + scriptFile + "\n"
+		"printf '%s' \"$2\" > " + shellQuote(scriptFile) + "\n"
 	if err := os.WriteFile(filepath.Join(binDir, "sh"), []byte(stub), 0o755); err != nil {
 		t.Fatalf("writing the sh stub: %v", err)
 	}
