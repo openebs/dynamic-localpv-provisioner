@@ -85,6 +85,12 @@ in
       cd /localpv
     '';
 
-    systemPackages = with pkgs; [ vim docker-client k9s e2fsprogs xfsprogs ];
+    systemPackages = with pkgs; [
+      vim
+      docker-client
+      k9s
+      e2fsprogs
+      xfsprogs
+    ];
   };
 }

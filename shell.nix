@@ -14,7 +14,7 @@ pkgs.mkShell {
       curl
       git
       gnumake
-      go_1_25
+      go_1_26
       golint
       jq
       kubectl
