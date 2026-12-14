@@ -1,3 +1,6 @@
+# Selects the final stage, see the end of the file.
+ARG TARGETARCH
+
 # Build stages run natively and cross-build for the target: emulating them under QEMU is very slow.
 FROM --platform=$BUILDPLATFORM golang:1.26.12 AS build
 
@@ -72,7 +75,7 @@ RUN dnf -y -q install gcc make openssl-devel patch \
  && patch -d /src -p1 < /linux-utils/.github/actions/fips-check/openssl-fips-test-rhel.patch \
  && make -s -C /src
 
-FROM micro
+FROM micro AS ubi
 COPY --from=rootfs /delta /
 
 ARG DBUILD_DATE
@@ -104,3 +107,30 @@ LABEL org.label-schema.url=$DBUILD_SITE_URL
 COPY --from=build /go/src/github.com/openebs/dynamic-localpv-provisioner/bin/provisioner-localpv/provisioner-localpv /usr/local/bin/provisioner-localpv
 
 ENTRYPOINT ["/usr/local/bin/provisioner-localpv"]
+
+# UBI 9 has no 32-bit ARM image, so linux/arm/v7 is built on Alpine instead: without the FIPS-only OpenSSL, the validated
+# OpenSSL FIPS provider, openssl-fips-test and the OpenShift certification. The provisioner itself is the same build,
+# with the Go Cryptographic Module.
+FROM alpine:3.23.5 AS final-arm
+RUN apk add --no-cache bash ca-certificates util-linux procps e2fsprogs xfsprogs xfsprogs-extra quota-tools
+
+ARG DBUILD_DATE
+ARG DBUILD_REPO_URL
+ARG DBUILD_SITE_URL
+LABEL org.label-schema.name="provisioner-localpv"
+LABEL org.label-schema.description="Dynamic Local PV Provisioner for OpenEBS"
+LABEL org.label-schema.schema-version="1.0"
+LABEL org.label-schema.build-date=$DBUILD_DATE
+LABEL org.label-schema.vcs-url=$DBUILD_REPO_URL
+LABEL org.label-schema.url=$DBUILD_SITE_URL
+
+COPY --from=build /go/src/github.com/openebs/dynamic-localpv-provisioner/bin/provisioner-localpv/provisioner-localpv /usr/local/bin/provisioner-localpv
+
+ENTRYPOINT ["/usr/local/bin/provisioner-localpv"]
+
+FROM ubi AS final-amd64
+FROM ubi AS final-arm64
+FROM ubi AS final-ppc64le
+
+# Only the stages this one depends on are built: linux/arm/v7 doesn't build the UBI ones, nor the others the Alpine one.
+FROM final-${TARGETARCH}

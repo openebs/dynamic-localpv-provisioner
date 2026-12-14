@@ -74,7 +74,7 @@ jobs:
           file: ./buildscripts/provisioner-localpv/provisioner-localpv.Dockerfile
           sbom: true
           provenance: mode=max
-          platforms: linux/amd64, linux/arm64, linux/ppc64le
+          platforms: linux/amd64, linux/arm64, linux/arm/v7, linux/ppc64le
           # Not pushed: exported for the integration tests, and the preflight and FIPS checks.
           outputs: type=oci,dest=${{ runner.temp }}/provisioner-localpv.tar
 
