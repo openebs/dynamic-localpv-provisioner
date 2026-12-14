@@ -8,6 +8,7 @@ pkgs.mkShellNoCC {
     kubernetes-helm
     semver-tool
     yq-go
+    crane
   ];
 
   shellHook = import ./common.nix;

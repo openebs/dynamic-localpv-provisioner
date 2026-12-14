@@ -14,7 +14,6 @@ pkgs.mkShell {
     chart.buildInputs
     ++ (with pkgs; [
       cacert
-      crane
       curl
       git
       gnumake
