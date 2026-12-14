@@ -1,0 +1,1 @@
+ci: update nix to 26.05, take the Go version from go.mod and lint with golangci-lint
