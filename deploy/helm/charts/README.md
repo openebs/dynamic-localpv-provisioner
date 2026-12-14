@@ -72,6 +72,8 @@ helm install openebs-localpv openebs-localpv/localpv-provisioner --namespace ope
 | `global.imagePullSecrets`                  | Global image pull secrets (merged with local imagePullSecrets and not overridden)                                                  | `[]`                          |
 | `global.imagePullPolicy`                   | Global override for image pull policy                                                                                              | `""`                          |
 | `global.analytics.enabled`                 | Global override for analytics                                                                                                      | `null`                        |
+| `global.security.fips.enabled`             | Global override for `security.fips.enabled`                                                                                        | `null`                        |
+| `global.security.fips.enforced`            | Global override for `security.fips.enforced`                                                                                       | `null`                        |
 | `analytics.enabled`                        | Enable sending stats to Google Analytics                                                                                           | `true`                        |
 | `analytics.pingInterval`                   | Duration(hours) between sending ping stat                                                                                          | `24h`                         |
 | `extraLabels`                              | Additional labels to add to all chart resources                                                                                    | `{}`                          |
@@ -118,6 +120,8 @@ helm install openebs-localpv openebs-localpv/localpv-provisioner --namespace ope
 | `localpv.priorityClassName`                | Sets priorityClassName in pod                                                                                                      | `""`                          |
 | `rbac.create`                              | Enable RBAC Resources                                                                                                              | `true`                        |
 | `rbac.pspEnabled`                          | Create pod security policy resources                                                                                               | `false`                       |
+| `security.fips.enabled`                    | Run the provisioner in FIPS mode: `GODEBUG=fips140=on`, FIPS-only OpenSSL and `--enable-fips=true` (fails to start if not in FIPS mode, e.g. with an image older than v4.7.0), else `GODEBUG=fips140=off` and the stock OpenSSL | `false`                       |
+| `security.fips.enforced`                   | With `security.fips.enabled`, `GODEBUG=fips140=only`: non-approved Go cryptography returns errors or panics                        | `false`                       |
 
 A YAML file that specifies the values for the parameters can be provided while installing the chart. For example,
 

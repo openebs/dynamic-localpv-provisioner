@@ -158,11 +158,15 @@ spec:
         # HTTP server binds to. /healthz serves liveness, /readyz serves readiness.
         - name: OPENEBS_IO_HEALTH_PROBE_BIND_ADDRESS
           value: ":{{ $healthPort }}"
+        {{- include "localpv.fipsEnv" . | nindent 8 }}
 {{- include "localpv.helper.pullSecrets" . | indent 8 }}
         args:
         - "--node-deployment=true"
         {{- if .Values.localpv.allowInsecurePvcBasePathOverride }}
         - "--allow-insecure-pvc-basepath-override"
+        {{- end }}
+        {{- if eq (include "localpv.fipsEnabled" .) "true" }}
+        - "--enable-fips=true"
         {{- end }}
         ports:
         - name: healthz
