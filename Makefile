@@ -222,6 +222,12 @@ provisioner-localpv-image: provisioner-localpv
 	@cd buildscripts/provisioner-localpv && docker build -t ${PROVISIONER_LOCALPV_IMAGE_TAG} ${DBUILD_ARGS} . --no-cache
 	@rm buildscripts/provisioner-localpv/${PROVISIONER_LOCALPV} buildscripts/provisioner-localpv/LICENSE
 
+# Red Hat container certification checks on the provisioner-localpv-image build, with linux-utils' openshift-preflight.sh from
+# shell.nix. RunAsNonRoot is allowed to fail as the node deployment mode must run as root.
+.PHONY: openshift-preflight
+openshift-preflight: provisioner-localpv-image
+	OPENSHIFT_PREFLIGHT_ALLOWED_FAILURES=RunAsNonRoot openshift-preflight.sh docker-daemon:${PROVISIONER_LOCALPV_IMAGE_TAG}
+
 .PHONY: image-tag
 image-tag:
 	@echo ${TAG}

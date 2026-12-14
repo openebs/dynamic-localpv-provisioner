@@ -6,12 +6,14 @@ let
   pkgs = import sources.nixpkgs { };
   go = import ./nix/go.nix { inherit pkgs; };
   chart = import ./nix/chart.nix { inherit pkgs; };
+  openshift-preflight = import "${sources.linux-utils}/nix/openshift-preflight.nix" { inherit pkgs; };
 in
 pkgs.mkShell {
   name = "hostpath-shell";
   inputsFrom = [ go ];
   buildInputs =
     chart.buildInputs
+    ++ openshift-preflight.buildInputs
     ++ (with pkgs; [
       cacert
       curl
@@ -19,6 +21,7 @@ pkgs.mkShell {
       gnumake
       jq
       kubectl
+      niv
       nixfmt
       nixos-shell
       util-linux
