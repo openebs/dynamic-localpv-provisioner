@@ -37,6 +37,21 @@ COPY provisioner-localpv /usr/local/bin/
 ARG DBUILD_DATE
 ARG DBUILD_REPO_URL
 ARG DBUILD_SITE_URL
+ARG IMAGE_TAG
+
+COPY LICENSE /licenses/
+
+# Labels required by Red Hat (OpenShift) container certification.
+LABEL name="openebs/provisioner-localpv" \
+      vendor="OpenEBS" \
+      maintainer="OpenEBS Maintainers" \
+      version="${IMAGE_TAG:-develop}" \
+      release="${IMAGE_TAG:-develop}" \
+      summary="OpenEBS Dynamic Local PV Provisioner" \
+      description="Dynamic provisioner of local persistent volumes from host paths" \
+      url="${DBUILD_SITE_URL}" \
+      io.k8s.display-name="OpenEBS Dynamic Local PV Provisioner" \
+      io.k8s.description="Dynamic provisioner of local persistent volumes from host paths"
 LABEL org.label-schema.name="provisioner-localpv"
 LABEL org.label-schema.description="Dynamic Local PV Provisioner for OpenEBS"
 LABEL org.label-schema.schema-version="1.0"

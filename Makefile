@@ -97,7 +97,7 @@ GOLANGCI_LINT_ARGS = -E dupl,revive,bodyclose,goconst,misspell --timeout 5m0s
 EXTERNAL_TOOLS=\
 	github.com/onsi/ginkgo/v2/ginkgo@v2.27.1
 
-export DBUILD_ARGS=--build-arg DBUILD_DATE=${DBUILD_DATE} --build-arg DBUILD_REPO_URL=${DBUILD_REPO_URL} --build-arg DBUILD_SITE_URL=${DBUILD_SITE_URL} --build-arg BRANCH=${BRANCH} --build-arg RELEASE_TAG=${RELEASE_TAG}
+export DBUILD_ARGS=--build-arg DBUILD_DATE=${DBUILD_DATE} --build-arg DBUILD_REPO_URL=${DBUILD_REPO_URL} --build-arg DBUILD_SITE_URL=${DBUILD_SITE_URL} --build-arg BRANCH=${BRANCH} --build-arg RELEASE_TAG=${RELEASE_TAG} --build-arg IMAGE_TAG=${TAG}
 
 .PHONY: all
 all: test provisioner-localpv-image
@@ -218,9 +218,9 @@ provisioner-localpv-image: provisioner-localpv
 	@echo "-------------------------------"
 	@echo "--> provisioner-localpv image "
 	@echo "-------------------------------"
-	@cp bin/provisioner-localpv/${PROVISIONER_LOCALPV} buildscripts/provisioner-localpv/
+	@cp bin/provisioner-localpv/${PROVISIONER_LOCALPV} LICENSE buildscripts/provisioner-localpv/
 	@cd buildscripts/provisioner-localpv && docker build -t ${PROVISIONER_LOCALPV_IMAGE_TAG} ${DBUILD_ARGS} . --no-cache
-	@rm buildscripts/provisioner-localpv/${PROVISIONER_LOCALPV}
+	@rm buildscripts/provisioner-localpv/${PROVISIONER_LOCALPV} buildscripts/provisioner-localpv/LICENSE
 
 .PHONY: image-tag
 image-tag:
