@@ -4,56 +4,30 @@
 let
   sources = import ./nix/sources.nix;
   pkgs = import sources.nixpkgs { };
+  go = import ./nix/go.nix { inherit pkgs; };
+  chart = import ./nix/chart.nix { inherit pkgs; };
 in
 pkgs.mkShell {
   name = "hostpath-shell";
-
+  inputsFrom = [ go ];
   buildInputs =
-    with pkgs;
-    [
+    chart.buildInputs
+    ++ (with pkgs; [
       cacert
-      chart-testing
       crane
       curl
       git
       gnumake
-      go_1_26
-      golint
       jq
       kubectl
-      kubernetes-helm
       nixfmt
       nixos-shell
-      semver-tool
       util-linux
       which
-      yq-go
-    ]
-    ++ pkgs.lib.optional (builtins.getEnv "IN_NIX_SHELL" == "pure") [ docker-client ];
-
-  PRE_COMMIT_ALLOW_NO_CONFIG = 1;
+    ])
+    ++ pkgs.lib.optional (builtins.getEnv "IN_NIX_SHELL" == "pure") pkgs.docker-client;
 
   shellHook = ''
-    unset GOROOT
-    export GOPATH=$(pwd)/nix/.go
-    export GOCACHE=$(pwd)/nix/.go/cache
-    export TMPDIR=$(pwd)/nix/.tmp
-    export PATH=$GOPATH/bin:$PATH
-    mkdir -p "$TMPDIR"
-
-    if [ "$IN_NIX_SHELL" = "pure" ]; then
-      # working sudo within a pure nix-shell
-      for sudo in /run/wrappers/bin/sudo /usr/bin/sudo /usr/local/bin/sudo /sbin/sudo /bin/sudo; do
-        mkdir -p $(pwd)/nix/bins
-        ln -sf $sudo $(pwd)/nix/bins/sudo
-        export PATH=$(pwd)/nix/bins:$PATH
-        break
-      done
-    else
-      rm $(pwd)/nix/bins/sudo 2>/dev/null || :
-      rmdir $(pwd)/nix/bins 2>/dev/null || :
-    fi
-
     if [ "${toString bootstrap}" = "1" ]; then make bootstrap; fi
   '';
 }
