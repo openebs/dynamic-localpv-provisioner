@@ -106,7 +106,8 @@ fi
 # GOFIPS140 embeds the CMVP-validated Go Cryptographic Module (#5247) and enables FIPS mode by default.
 # When changing it, also update goModuleCMVP in cmd/provisioner-localpv/app/fips.go.
 env GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0 GOFIPS140=v1.0.0 go build -ldflags \
-    "-X github.com/openebs/dynamic-localpv-provisioner/pkg/version.GitCommit=${GIT_COMMIT} \
+    "-s -w \
+    -X github.com/openebs/dynamic-localpv-provisioner/pkg/version.GitCommit=${GIT_COMMIT} \
     -X main.CtlName='${CTLNAME}' \
     -X github.com/openebs/dynamic-localpv-provisioner/pkg/version.Version=${VERSION}" \
     -o "$output_name"\
