@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/fips140"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -60,6 +61,7 @@ func StartProvisioner() (*cobra.Command, error) {
 		nodeDeployment                   bool
 		allowInsecurePvcBasePathOverride bool
 		logFlushFreq                     time.Duration
+		fipsInfo, supportsFIPS           bool
 	)
 
 	// Create a new command.
@@ -70,6 +72,17 @@ func StartProvisioner() (*cobra.Command, error) {
 			deleting and cleanup tasks. Host Path PVs are setup with
 			node affinity`,
 		Run: func(cmd *cobra.Command, args []string) {
+			if cmd.Flags().Changed("supports-fips") {
+				if err := checkFIPS(supportsFIPS); err != nil {
+					_, _ = fmt.Fprintln(os.Stderr, err)
+					os.Exit(1)
+				}
+			}
+			if fipsInfo {
+				printFIPS()
+				return
+			}
+
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 
@@ -87,6 +100,10 @@ func StartProvisioner() (*cobra.Command, error) {
 		"When set, permits BasePath values in PVC cas.openebs.io/config annotations to override "+
 			"the StorageClass or default BasePath. This is insecure: a namespace tenant who can "+
 			"create PVCs can choose arbitrary host directories.")
+	cmd.Flags().BoolVar(&fipsInfo, "fips-info", false, "Displays the Go FIPS 140-3 mode and Cryptographic Module, and exits")
+	cmd.Flags().BoolVar(&supportsFIPS, "supports-fips", false,
+		"Whether the provisioner must run in FIPS 140-3 mode, which is set by GODEBUG=fips140: exits with an error "+
+			"if its FIPS mode doesn't match. Unset, the FIPS mode isn't checked")
 	// Log flush frequency flag
 	cmd.Flags().DurationVar(&logFlushFreq, "log-flush-frequency", logger.DefaultFlushInterval, "Delay between log flushes")
 
@@ -108,6 +125,8 @@ func StartProvisioner() (*cobra.Command, error) {
 func Start(ctx context.Context, nodeDeployment bool, allowInsecurePvcBasePathOverride bool) error {
 	log := klog.FromContext(ctx)
 	log.Info("Starting Provisioner...")
+	log.Info("FIPS 140-3", "mode", fips140.Enabled(), "enforced", fips140.Enforced(),
+		"goCryptographicModule", fips140.Version(), "GOFIPS140", goFIPS140(), "cmvpCertificate", cmvp())
 
 	// Setup signal handling for graceful shutdown
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
