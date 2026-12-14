@@ -19,6 +19,12 @@ it.
 The provisioner's cryptography comes only from the Go Cryptographic Module: it doesn't rely on OpenSSL. OpenSSL is in
 the image only as a dependency of some tools, and is configured for FIPS for completeness and future-proofing.
 
+> [!NOTE]
+> UBI 9 has no 32-bit ARM image, so the `linux/arm/v7` image is based on Alpine instead: it has no FIPS-only OpenSSL,
+> validated OpenSSL FIPS provider or `openssl-fips-test`, and isn't checked by the CI's FIPS and OpenShift checks. Its
+> provisioner is built with the Go Cryptographic Module too, but FIPS 140-3 mode is only supported on `linux/amd64`,
+> `linux/arm64` and `linux/ppc64le`.
+
 ## Images
 
 The images the Dynamic LocalPV Provisioner's Helm chart deploys, from their default registries:
