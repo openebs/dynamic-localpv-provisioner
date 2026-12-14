@@ -131,7 +131,7 @@ wait_for_provisioner_ready() {
 }
 
 helm_install() {
-  helm install localpv-provisioner ./deploy/helm/charts -n "$OPENEBS_NAMESPACE" --create-namespace --set localpv.image.pullPolicy=Never --set analytics.enabled=false
+  helm install localpv-provisioner ./deploy/helm/charts -n "$OPENEBS_NAMESPACE" --create-namespace --set localpv.image.pullPolicy=Never --set analytics.enabled=false --set security.fips.enabled=true
 
   wait_for_provisioner_ready
 
