@@ -44,10 +44,12 @@ jobs:
           fail_ci_if_error: true
           dry_run: true
 
+  # Runs the image from the caller's provisioner-localpv multi-arch build (the provisioner-localpv-image artifact).
   integration-test:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     needs: ["unit-tests"]
     permissions:
+      actions: read
       contents: read
       id-token: write
     strategy:
@@ -62,12 +64,44 @@ jobs:
       - name: Install test tooling
         run: make bootstrap
 
-      - name: Build images locally
-        run: make provisioner-localpv-image
-
       - uses: ./.github/actions/setup-minikube
         with:
           kubernetes-version: ${{ matrix.kubernetes }}
+
+      # provisioner-localpv runs in parallel in the caller workflow, so poll this run until it has uploaded the image.
+      - name: Wait for provisioner-localpv image
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const run = { ...context.repo, run_id: context.runId };
+            for (let i = 0; i < 90; i++) {
+              const { data: { total_count } } = await github.rest.actions.listWorkflowRunArtifacts({ ...run, name: "provisioner-localpv-image" });
+              if (total_count > 0) return;
+              const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, run);
+              // Nested in a reusable workflow (e.g. nightly), the job is named "<caller job> / provisioner-localpv".
+              const build = jobs.find((job) => job.name === "provisioner-localpv" || job.name.endsWith(" / provisioner-localpv"));
+              if (build?.conclusion && build.conclusion !== "success") {
+                core.setFailed(`provisioner-localpv ${build.conclusion}`);
+                return;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 20000));
+            }
+            core.setFailed("Timed out waiting for the provisioner-localpv-image artifact");
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: provisioner-localpv-image
+          path: ${{ runner.temp }}
+
+      # skopeo picks the runner's platform out of the multi-arch OCI archive, loaded as the image the tests use.
+      # The archive has one entry per pushed name (same image), so select one by its tag, if tagged.
+      - name: Load provisioner-localpv image
+        run: |
+          archive=${{ runner.temp }}/provisioner-localpv.tar
+          ref=$(tar -xOf "$archive" index.json | jq -r '.manifests[0].annotations["org.opencontainers.image.ref.name"] // empty')
+          image=$(make -s image-ref)
+          skopeo copy "oci-archive:$archive${ref:+:$ref}" "docker-daemon:$image"
+          docker image inspect -f '{{.Architecture}}' "$image"
 
       - name: Set up infra for integration test
         run: sudo apt-get update && sudo apt-get install -y xfsprogs quota linux-modules-extra-`uname -r`
