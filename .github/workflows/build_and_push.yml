@@ -98,7 +98,7 @@ jobs:
           load: false
           sbom: true
           provenance: mode=max
-          platforms: linux/amd64, linux/arm64, linux/arm/v7, linux/ppc64le
+          platforms: linux/amd64, linux/arm64, linux/ppc64le
           tags: |
             ${{ steps.docker_meta.outputs.tags }}
           build-args: |
