@@ -178,7 +178,7 @@ func TestProvision(t *testing.T) {
 					},
 				},
 			},
-			errorMessage: "Only support ReadWriteOnce access mode",
+			errorMessage: "only support ReadWriteOnce access mode",
 		},
 		"empty selected node": {
 			opts: pvController.ProvisionOptions{
@@ -378,34 +378,4 @@ func TestProvision(t *testing.T) {
 			}
 		})
 	}
-}
-
-func fakeDefaultConfigParser(path string, pvc *v1.PersistentVolumeClaim) (*VolumeConfig, error) {
-	c := &VolumeConfig{
-		pvName:  "pvName",
-		pvcName: "pvcName",
-		scName:  "scName",
-		options: map[string]interface{}{
-			KeyPVBasePath: map[string]string{
-				"enabled": "true",
-				"value":   "/var/openebs/local",
-			},
-		},
-	}
-	return c, nil
-}
-
-func fakeValidConfigParser(path string, pvc *v1.PersistentVolumeClaim) (*VolumeConfig, error) {
-	c := &VolumeConfig{
-		pvName:  "pvName",
-		pvcName: "pvcName",
-		scName:  "scName",
-		options: map[string]interface{}{
-			KeyPVBasePath: map[string]string{
-				"enabled": "true",
-				"value":   "/custom",
-			},
-		},
-	}
-	return c, nil
 }

@@ -65,7 +65,7 @@ func NewProvisioner(kubeClient kubernetes.Interface) (*Provisioner, error) {
 
 	namespace := getOpenEBSNamespace()
 	if len(strings.TrimSpace(namespace)) == 0 {
-		return nil, fmt.Errorf("Cannot start Provisioner: failed to get namespace")
+		return nil, fmt.Errorf("cannot start Provisioner: failed to get namespace")
 	}
 
 	p := &Provisioner{
@@ -117,7 +117,7 @@ func (p *Provisioner) Provision(ctx context.Context, opts pvController.Provision
 	}
 	for _, accessMode := range pvc.Spec.AccessModes {
 		if accessMode != v1.ReadWriteOnce {
-			return nil, pvController.ProvisioningFinished, fmt.Errorf("Only support ReadWriteOnce access mode")
+			return nil, pvController.ProvisioningFinished, fmt.Errorf("only support ReadWriteOnce access mode")
 		}
 	}
 

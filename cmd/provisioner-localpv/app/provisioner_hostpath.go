@@ -88,7 +88,7 @@ func (p *Provisioner) ProvisionHostPath(ctx context.Context, opts pvController.P
 		softLimitGrace string
 		hardLimitGrace string
 		pvcStorage     int64
-		enableQuota    bool = false
+		enableQuota    = false
 	)
 
 	if volumeConfig.IsXfsQuotaEnabled() || volumeConfig.IsExt4QuotaEnabled() {
@@ -145,8 +145,7 @@ func (p *Provisioner) ProvisionHostPath(ctx context.Context, opts pvController.P
 	}
 
 	if enableQuota && !p.nodeDeployment {
-		var iErr error
-		iErr = p.createQuotaPod(ctx, podOpts)
+		iErr := p.createQuotaPod(ctx, podOpts)
 		if iErr != nil {
 			log.Info("Applying quota failed", "error", iErr)
 			utils.Logger.Errorw("",
