@@ -226,9 +226,9 @@ func TestProvision(t *testing.T) {
 			},
 			nodes: []runtime.Object{nodeWithHostname},
 			GetVolumeConfigFn: func(ctx context.Context, pvName string, pvc *v1.PersistentVolumeClaim) (*VolumeConfig, error) {
-				return nil, errors.New("an error occured")
+				return nil, errors.New("an error occurred")
 			},
-			errorMessage: "an error occured",
+			errorMessage: "an error occurred",
 		},
 		"storage type not device when using volumemode Block": {
 			opts: pvController.ProvisionOptions{
