@@ -17,6 +17,5 @@ func initLogger() *zap.SugaredLogger {
 		log.Fatalf("can't initialize zap logger: %v", err)
 	}
 	//logger, err := zap.NewProduction()
-	defer logger.Sync() // flushes buffer, if any
 	return logger.Sugar()
 }

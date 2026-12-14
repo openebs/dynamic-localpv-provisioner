@@ -14,8 +14,8 @@ func init() {
 	// Declare klog CLI flags
 	klog.InitFlags(flag.CommandLine)
 	// Opt into fixed stderrthreshold behavior (kubernetes/klog#212).
-	flag.CommandLine.Set("legacy_stderr_threshold_behavior", "false")
-	flag.CommandLine.Set("stderrthreshold", "INFO")
+	setFlag("legacy_stderr_threshold_behavior", "false")
+	setFlag("stderrthreshold", "INFO")
 	// NOTE: As of klog/v2@v2.40.1 the --logtostderr=true option cannot be
 	//       used alongside other klog flags to write logs in a file or
 	//       directory.
@@ -25,8 +25,8 @@ func init() {
 	//	 --logtostderr=false is set).
 	// Ref: https://github.com/kubernetes/klog/issues/60
 	// User flags will be honored at Parse time.
-	flag.CommandLine.Set("logtostderr", "false")
-	flag.CommandLine.Set("alsologtostderr", "true")
+	setFlag("logtostderr", "false")
+	setFlag("alsologtostderr", "true")
 
 	// Merge klog CLI flags to the global flagset
 	// The pflag.Commandline FlagSet will be parsed
@@ -34,6 +34,13 @@ func init() {
 	// initializing logging and cobra command execution.
 	// Ref: github.com/spf13/pflag#supporting-go-flags-when-using-pflag
 	pflag.CommandLine.AddGoFlagSet(flag.CommandLine)
+}
+
+// setFlag sets one of klog's flags, which can only fail if klog no longer has it.
+func setFlag(name, value string) {
+	if err := flag.CommandLine.Set(name, value); err != nil {
+		panic(err)
+	}
 }
 
 func main() {
