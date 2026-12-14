@@ -228,6 +228,11 @@ provisioner-localpv-image: provisioner-localpv
 openshift-preflight: provisioner-localpv-image
 	OPENSHIFT_PREFLIGHT_ALLOWED_FAILURES=RunAsNonRoot openshift-preflight.sh docker-daemon:${PROVISIONER_LOCALPV_IMAGE_TAG}
 
+# FIPS 140-3 checks on the provisioner-localpv-image build, with linux-utils' fips-check.sh from shell.nix.
+.PHONY: fips-check
+fips-check: provisioner-localpv-image
+	FIPS_CHECK_GO_BINARIES=/usr/local/bin/${PROVISIONER_LOCALPV} fips-check.sh ${PROVISIONER_LOCALPV_IMAGE_TAG}
+
 .PHONY: image-tag
 image-tag:
 	@echo ${TAG}
