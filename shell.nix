@@ -7,6 +7,7 @@ let
   go = import ./nix/go.nix { inherit pkgs; };
   chart = import ./nix/chart.nix { inherit pkgs; };
   openshift-preflight = import "${sources.linux-utils}/nix/openshift-preflight.nix" { inherit pkgs; };
+  fips-check = import "${sources.linux-utils}/nix/fips-check.nix" { inherit pkgs; };
 in
 pkgs.mkShell {
   name = "hostpath-shell";
@@ -14,6 +15,7 @@ pkgs.mkShell {
   buildInputs =
     chart.buildInputs
     ++ openshift-preflight.buildInputs
+    ++ fips-check.buildInputs
     ++ (with pkgs; [
       cacert
       curl
