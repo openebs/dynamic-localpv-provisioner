@@ -3,10 +3,10 @@ entries:
   localpv-provisioner:
   - apiVersion: v2
     appVersion: 4.7.0-develop
-    created: "2026-12-03T08:33:44.46097362Z"
+    created: "2026-12-14T18:26:31.054887148Z"
     description: Helm chart for OpenEBS Dynamic Local PV. For instructions to install
       OpenEBS Dynamic Local PV using helm chart, refer to https://openebs.github.io/dynamic-localpv-provisioner/.
-    digest: 3f28a6084117e30985202a0b92fa7fe89fbf738f00919a868ee745cf1aecefac
+    digest: 9a5830f022df05214e30b507baf340dd06b268bd0ef020d55b1de4bfe62d5ca7
     home: https://openebs.io
     icon: https://raw.githubusercontent.com/cncf/artwork/master/projects/openebs/icon/color/openebs-icon-color.png
     keywords:
@@ -1309,4 +1309,4 @@ entries:
     urls:
     - https://github.com/openebs/dynamic-localpv-provisioner/releases/download/localpv-provisioner-2.4.0/localpv-provisioner-2.4.0.tgz
     version: 2.4.0
-generated: "2026-12-03T08:33:44.459887243Z"
+generated: "2026-12-14T18:26:31.053744947Z"
