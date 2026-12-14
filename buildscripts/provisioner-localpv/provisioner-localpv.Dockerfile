@@ -1,4 +1,4 @@
-FROM golang:1.25.0 as build
+FROM golang:1.26.12 AS build
 
 ARG BRANCH
 ARG RELEASE_TAG

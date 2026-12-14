@@ -171,6 +171,10 @@ verify-src:
 	@echo "--> Checking for git changes post running tests";
 	./buildscripts/check-diff.sh "format"
 
+.PHONY: verify-go-version
+verify-go-version:
+	@./buildscripts/check-go-version.sh
+
 
 #Use this to build provisioner-localpv
 .PHONY: provisioner-localpv

@@ -41,6 +41,9 @@ jobs:
       #   with:
       #     version: v2.8.0
 
+      - name: Verify Go version consistency
+        run: ./buildscripts/check-go-version.sh
+
       - name: Set up Nix
         uses: ./.github/actions/setup-nix
         with:
