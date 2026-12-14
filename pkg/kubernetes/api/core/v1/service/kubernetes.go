@@ -178,6 +178,8 @@ func defaultUpdate(
 
 // defaultPatch is the default implementation to patch
 // a service instance in kubernetes cluster
+//
+//nolint:revive // argument-limit: mirrors client-go's Patch
 func defaultPatch(
 	cli *kubernetes.Clientset,
 	name, namespace string,

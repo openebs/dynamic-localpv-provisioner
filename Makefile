@@ -91,6 +91,9 @@ ifeq (${KUBECONFIG}, )
   export KUBECONFIG
 endif
 
+GOLANGCI_LINT_VERSION = 2.14.0
+GOLANGCI_LINT_ARGS = -E dupl,revive,bodyclose,goconst,misspell --timeout 5m0s
+
 EXTERNAL_TOOLS=\
 	github.com/onsi/ginkgo/v2/ginkgo@v2.27.1
 
@@ -114,11 +117,29 @@ verify-deps: deps
 	fi
 
 .PHONY: bootstrap
-bootstrap:
+bootstrap: install-golangci-lint
 	@for tool in  $(EXTERNAL_TOOLS) ; do \
 		echo "+ Installing $$tool" ; \
 		GO111MODULE=on go install -mod=mod $$tool; \
 	done
+
+## golangci-lint tool used to check linting tools in codebase
+## Example: golangci-lint document is not recommending
+##			to use `go get <path>`. For more info:
+##          https://golangci-lint.run/usage/install/#install-from-source
+##
+## Install golangci-lint only if tool doesn't exist in system
+.PHONY: install-golangci-lint
+install-golangci-lint:
+	$(if $(shell which golangci-lint), echo "golangci-lint already exist in system", (curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/v$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- -b "$(shell go env GOPATH)/bin" v$(GOLANGCI_LINT_VERSION)))
+
+.PHONY: golangci-lint-version
+golangci-lint-version:
+	@echo $(GOLANGCI_LINT_VERSION)
+
+.PHONY: golangci-lint-args
+golangci-lint-args:
+	@printf '%s\n' '$(GOLANGCI_LINT_ARGS)'
 
 .PHONY: clean
 clean:
@@ -170,6 +191,14 @@ vet:
 verify-src:
 	@echo "--> Checking for git changes post running tests";
 	./buildscripts/check-diff.sh "format"
+
+.PHONY: golint
+golint:
+	@echo "--> Running golangci-lint"
+	CGO_ENABLED=0 golangci-lint run $(GOLANGCI_LINT_ARGS)
+	@echo "Completed golangci-lint no recommendations !!"
+	@echo "--------------------------------"
+	@echo ""
 
 .PHONY: verify-go-version
 verify-go-version:
