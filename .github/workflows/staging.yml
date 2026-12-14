@@ -103,6 +103,7 @@ jobs:
             DBUILD_REPO_URL=https://github.com/openebs/dynamic-localpv-provisioner
             DBUILD_SITE_URL=https://openebs.io
             BRANCH=${{ env.BRANCH }}
+            IMAGE_TAG=${{ env.IMAGE_TAG }}
 
   release-chart:
     runs-on: ubuntu-22.04
