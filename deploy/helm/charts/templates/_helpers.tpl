@@ -217,3 +217,31 @@ Concatenates imagepullsecrets and handles different formats (example - secret or
   {{- end -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Whether the provisioner containers run in FIPS 140-3 mode: global.security.fips.enabled, else security.fips.enabled.
+With it, the provisioner is also passed --enable-fips=true, so that it fails to start if it isn't in FIPS mode, and so
+that images from before FIPS mode was supported fail on the unknown flag, rather than silently running without it.
+*/}}
+{{- define "localpv.fipsEnabled" -}}
+{{- $fips := dig "security" "fips" "enabled" nil .Values.global -}}
+{{- if not (kindIs "bool" $fips) }}{{ $fips = .Values.security.fips.enabled }}{{ end -}}
+{{- ternary "true" "false" (eq (toString $fips) "true") -}}
+{{- end -}}
+
+{{/*
+FIPS 140-3 mode of the provisioner containers. The image defaults to it, for both Go and OpenSSL (only the FIPS + base
+providers), and when security.fips.enabled isn't set both run as without FIPS: GODEBUG=fips140=off and the image's
+stock OpenSSL config.
+global.security.fips.enabled takes precedence when set.
+With FIPS mode, security.fips.enforced (or global.security.fips.enforced) sets GODEBUG=fips140=only instead.
+*/}}
+{{- define "localpv.fipsEnv" -}}
+{{- $fips := eq (include "localpv.fipsEnabled" .) "true" -}}
+{{- $enforced := dig "security" "fips" "enforced" nil .Values.global -}}
+{{- if not (kindIs "bool" $enforced) }}{{ $enforced = .Values.security.fips.enforced }}{{ end -}}
+- name: GODEBUG
+  value: fips140={{ if not $fips }}off{{ else if $enforced }}only{{ else }}on{{ end }}
+- name: OPENSSL_CONF
+  value: /etc/pki/tls/openssl{{ if not $fips }}-no-fips{{ end }}.cnf
+{{- end -}}
