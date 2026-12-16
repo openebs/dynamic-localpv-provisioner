@@ -78,7 +78,7 @@ var _ = Describe("TEST HOSTPATH XFS QUOTA LOCAL PV WITH UNSUPPORTED FILESYSTEM",
 			err = physicalDisk.CreateFilesystem("minix")
 			Expect(err).To(BeNil(), "when writing filesystem to loop device")
 			//mount
-			err = physicalDisk.PrjquotaMount(loopHostpathDir)
+			err = physicalDisk.Mount(loopHostpathDir)
 			Expect(err).To(
 				BeNil(),
 				"when mounting loop device filesystem to mountpoint",
@@ -459,7 +459,7 @@ var _ = Describe("TEST HOSTPATH EXT4 QUOTA LOCAL PV WITH UNSUPPORTED FILESYSTEM"
 			err = physicalDisk.CreateFilesystem("minix")
 			Expect(err).To(BeNil(), "when writing filesystem to loop device")
 			//mount
-			err = physicalDisk.PrjquotaMount(loopHostpathDir)
+			err = physicalDisk.Mount(loopHostpathDir)
 			Expect(err).To(
 				BeNil(),
 				"when mounting loop device filesystem to mountpoint",

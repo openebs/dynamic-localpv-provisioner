@@ -11,15 +11,18 @@ Local PV Provisioner BDD tests are developed using ginkgo & gomega libraries.
   it (should not be mounted).
 
 - Some of the tests require the 'xfsprogs' and 'quota' packages to run.
-  For Ubuntu, you may need to install the quota_v2 kernel module. Install
-  the 'linux-image-extra-virtual' package to install the kernel module.
+  On Ubuntu, install extra kernel modules only if `sudo modprobe quota_v2`
+  fails. The package name may vary depending on the OS image.
+
   ```bash
-  $ #For Ubuntu/Debian
-  $ sudo apt-get update && sudo apt-get install -y xfsprogs quota linux-image-extra-virtual
-  $ ##The kernel module package name may be different depending on the OS image
-  $ ##E.g.: linux-modules-extra-`uname -r`
-  $ #For CentOS/RHEL
-  $ sudo yum install -y xfsprogs quota
+  # Ubuntu/Debian
+  sudo apt-get update && sudo apt-get install -y xfsprogs quota
+  if ! sudo modprobe quota_v2; then
+    sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe quota_v2
+  fi
+
+  # CentOS/RHEL
+  sudo yum install -y xfsprogs quota
   ```
 
 - You will require the Ginkgo binary to be able to run the tests.

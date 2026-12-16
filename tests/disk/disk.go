@@ -178,6 +178,16 @@ func (disk *Disk) Wipefs() error {
 	return nil
 }
 
+func (disk *Disk) Mount(mountpoint string) error {
+	createMountCommand := "mount -o rw " + disk.DiskPath + " " + mountpoint
+	_, err := RunCommand(createMountCommand)
+	if err != nil {
+		return fmt.Errorf("error mounting loop device. Error : %v", err)
+	}
+	disk.MountPoints = append(disk.MountPoints, mountpoint)
+	return nil
+}
+
 func (disk *Disk) PrjquotaMount(mountpoint string) error {
 	createMountCommand := "mount -o rw,prjquota " + disk.DiskPath + " " + mountpoint
 	_, err := RunCommand(createMountCommand)
