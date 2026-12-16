@@ -107,7 +107,7 @@ const (
 	// BlockDeviceListCTP indicates the list of block devices
 	BlockDeviceListCTP StoragePoolTLPProperty = "blockDeviceList"
 	// BlockDeviceIDListCTP indicates the list of device id of disks
-	// If device is is not present for a disk, it contians the device path.
+	// If device is is not present for a disk, it contains the device path.
 	BlockDeviceIDListCTP StoragePoolTLPProperty = "blockDeviceIdList"
 	// NodeNameCTP is the name of node where cstorpool will be ceated
 	NodeNameCTP StoragePoolTLPProperty = "nodeName"

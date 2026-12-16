@@ -12,6 +12,18 @@ import (
 	cast "github.com/openebs/dynamic-localpv-provisioner/pkg/castemplate"
 )
 
+// The StorageType CAS config key, and its values.
+const (
+	casConfigStorageType = "StorageType"
+	storageTypeDevice    = "device"
+	storageTypeHostpath  = "hostpath"
+)
+
+// isStorageType returns whether a StorageType CAS config value is storageType, quoted or not.
+func isStorageType(value, storageType string) bool {
+	return value == storageType || value == `"`+storageType+`"`
+}
+
 func isValidPath(hostpath string) bool {
 	// Is an abolute path
 	if !filepath.IsAbs(hostpath) {
@@ -124,8 +136,8 @@ func isCompatibleWithQuota(s *storagev1.StorageClass) bool {
 		// Check for invalid CAS config parameters
 		for _, config := range scCASConfig {
 			switch strings.TrimSpace(config.Name) {
-			case "StorageType":
-				if config.Value == "\"hostpath\"" || config.Value == "hostpath" {
+			case casConfigStorageType:
+				if isStorageType(config.Value, storageTypeHostpath) {
 					continue
 				} else {
 					return false
@@ -165,8 +177,8 @@ func isCompatibleWithNodeAffinityLabel(s *storagev1.StorageClass) bool {
 		// Check for invalid CAS config parameters
 		for _, config := range scCASConfig {
 			switch strings.TrimSpace(config.Name) {
-			case "StorageType":
-				if config.Value == "\"hostpath\"" || config.Value == "hostpath" || config.Value == "\"device\"" || config.Value == "device" {
+			case casConfigStorageType:
+				if isStorageType(config.Value, storageTypeHostpath) || isStorageType(config.Value, storageTypeDevice) {
 					continue
 				} else {
 					return false
@@ -246,8 +258,8 @@ func isCompatibleWithFSType(s *storagev1.StorageClass) bool {
 		// Check for invalid CAS config parameters
 		for _, config := range scCASConfig {
 			switch strings.TrimSpace(config.Name) {
-			case "StorageType":
-				if config.Value == "\"device\"" || config.Value == "device" {
+			case casConfigStorageType:
+				if isStorageType(config.Value, storageTypeDevice) {
 					continue
 				} else {
 					return false
@@ -293,8 +305,8 @@ func isCompatibleWithBlockDeviceTag(s *storagev1.StorageClass) bool {
 		// Check for invalid CAS config parameters
 		for _, config := range scCASConfig {
 			switch strings.TrimSpace(config.Name) {
-			case "StorageType":
-				if config.Value == "\"device\"" || config.Value == "device" {
+			case casConfigStorageType:
+				if isStorageType(config.Value, storageTypeDevice) {
 					continue
 				} else {
 					return false

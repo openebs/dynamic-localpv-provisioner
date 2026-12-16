@@ -35,11 +35,11 @@ jobs:
 
       - uses: ./.github/actions/setup-nix
         with:
-          preFetchNix: ./shell.nix
+          preFetchNix: ./nix/chart.nix
 
       - name: Check if the chart is publishable
         run: |
-          nix-shell --pure --run "./scripts/update-chart-version.sh --tag ${TAG} --publish-release" shell.nix
+          nix-shell --pure --run "./scripts/update-chart-version.sh --tag ${TAG} --publish-release" ./nix/chart.nix
 
       - name: Set Image Org
         run: |
@@ -112,7 +112,7 @@ jobs:
 
       - uses: ./.github/actions/setup-nix
         with:
-          preFetchNix: ./shell.nix
+          preFetchNix: ./nix/chart.nix
 
       - name: Set Image Org
         run: |
@@ -121,11 +121,11 @@ jobs:
 
       - name: Check if the chart is publishable
         run: |
-            nix-shell --pure --run "./scripts/update-chart-version.sh --tag ${TAG} --publish-release" shell.nix
+            nix-shell --pure --run "./scripts/update-chart-version.sh --tag ${TAG} --publish-release" ./nix/chart.nix
 
       - name: Update the registry and repository in values.yaml
         run: |
-            nix-shell --pure --run "./scripts/update-reg-repo.sh --registry ghcr.io/ --repository ${{ env.IMAGE_ORG }}/dev/provisioner-localpv" shell.nix
+            nix-shell --pure --run "./scripts/update-reg-repo.sh --registry ghcr.io/ --repository ${{ env.IMAGE_ORG }}/dev/provisioner-localpv" ./nix/chart.nix
 
       - name: Set Chart Version
         run: |

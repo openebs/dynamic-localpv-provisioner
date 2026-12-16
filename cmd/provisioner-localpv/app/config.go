@@ -117,7 +117,7 @@ const (
 	KeyQuotaHardLimit = "hardLimitGrace"
 
 	// FilePermissions allows to define the default directory mode
-	// Exemple StorageClass snippet:
+	// Example StorageClass snippet:
 	//    - name: FilePermissions
 	//      data:
 	//        mode: g+s

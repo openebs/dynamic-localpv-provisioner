@@ -165,6 +165,7 @@ func defaultDel(
 	return cli.AppsV1().Deployments(namespace).Delete(ctx, name, *opts)
 }
 
+//nolint:revive // argument-limit: mirrors client-go's Patch
 func defaultPatch(
 	ctx context.Context,
 	cli *kubernetes.Clientset,

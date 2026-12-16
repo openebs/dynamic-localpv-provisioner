@@ -118,7 +118,7 @@ func (l predicateList) all(n *Node) bool {
 	return true
 }
 
-// IsReady retuns true if the node is in ready state
+// IsReady returns true if the node is in ready state
 func (n *Node) IsReady() bool {
 	for _, nodeCond := range n.object.Status.Conditions {
 		if nodeCond.Reason == kubeletReady && nodeCond.Type == corev1.NodeReady {

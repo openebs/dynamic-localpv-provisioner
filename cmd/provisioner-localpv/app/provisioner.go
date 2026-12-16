@@ -65,7 +65,7 @@ func NewProvisioner(kubeClient kubernetes.Interface) (*Provisioner, error) {
 
 	namespace := getOpenEBSNamespace()
 	if len(strings.TrimSpace(namespace)) == 0 {
-		return nil, fmt.Errorf("Cannot start Provisioner: failed to get namespace")
+		return nil, fmt.Errorf("cannot start Provisioner: failed to get namespace")
 	}
 
 	p := &Provisioner{
@@ -117,7 +117,7 @@ func (p *Provisioner) Provision(ctx context.Context, opts pvController.Provision
 	}
 	for _, accessMode := range pvc.Spec.AccessModes {
 		if accessMode != v1.ReadWriteOnce {
-			return nil, pvController.ProvisioningFinished, fmt.Errorf("Only support ReadWriteOnce access mode")
+			return nil, pvController.ProvisioningFinished, fmt.Errorf("only support ReadWriteOnce access mode")
 		}
 	}
 
@@ -205,7 +205,7 @@ func (p *Provisioner) Provision(ctx context.Context, opts pvController.Provision
 
 // Delete is invoked by the PVC controller to perform clean-up
 //
-//	activities before deleteing the PV object. If reclaim policy is
+//	activities before deleting the PV object. If reclaim policy is
 //	set to not-retain, then this function will create a helper pod
 //	to delete the host path from the node.
 func (p *Provisioner) Delete(ctx context.Context, pv *v1.PersistentVolume) (err error) {

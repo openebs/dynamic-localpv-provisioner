@@ -88,7 +88,7 @@ func (p *Provisioner) ProvisionHostPath(ctx context.Context, opts pvController.P
 		softLimitGrace string
 		hardLimitGrace string
 		pvcStorage     int64
-		enableQuota    bool = false
+		enableQuota    = false
 	)
 
 	if volumeConfig.IsXfsQuotaEnabled() || volumeConfig.IsExt4QuotaEnabled() {
@@ -145,8 +145,7 @@ func (p *Provisioner) ProvisionHostPath(ctx context.Context, opts pvController.P
 	}
 
 	if enableQuota && !p.nodeDeployment {
-		var iErr error
-		iErr = p.createQuotaPod(ctx, podOpts)
+		iErr := p.createQuotaPod(ctx, podOpts)
 		if iErr != nil {
 			log.Info("Applying quota failed", "error", iErr)
 			utils.Logger.Errorw("",
@@ -263,7 +262,7 @@ func (p *Provisioner) GetNodeObjectFromLabels(nodeLabels map[string]string) (*v1
 
 // DeleteHostPath is invoked by the PVC controller to perform clean-up
 //
-//	activities before deleteing the PV object. If reclaim policy is
+//	activities before deleting the PV object. If reclaim policy is
 //	set to not-retain, then this function will create a helper pod
 //	to delete the host path from the node.
 func (p *Provisioner) DeleteHostPath(ctx context.Context, pv *v1.PersistentVolume) (err error) {
