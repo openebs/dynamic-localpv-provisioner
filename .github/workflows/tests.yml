@@ -104,7 +104,13 @@ jobs:
           docker image inspect -f '{{.Architecture}}' "$image"
 
       - name: Set up infra for integration test
-        run: sudo apt-get update && sudo apt-get install -y xfsprogs quota linux-modules-extra-`uname -r`
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xfsprogs quota
+          if ! sudo modprobe quota_v2; then
+            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+            sudo modprobe quota_v2
+          fi
 
       # Runs first, on a cluster with nothing installed on it yet, which is what
       # the upgrade tests need. They uninstall the release on their way out.
