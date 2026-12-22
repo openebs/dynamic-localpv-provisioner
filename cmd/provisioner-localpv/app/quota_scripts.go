@@ -18,6 +18,12 @@ type QuotaScriptConfig struct {
 	SoftLimitGrace string
 	// HardLimitGrace is the hard quota limit with 'k' suffix (e.g., "1024k")
 	HardLimitGrace string
+	// InodeSoftLimit is the optional soft inode limit as a plain number.
+	// Empty means no inode limit, which is the previous behaviour.
+	InodeSoftLimit string
+	// InodeHardLimit is the optional hard inode limit as a plain number.
+	// Empty means no inode limit, which is the previous behaviour.
+	InodeHardLimit string
 	// HostPathPrefix is prepended to paths to access them from within the container
 	// For HelperPod: use "" (parentDir is already mounted at /data)
 	// For DaemonSet: use "/host" (host root is mounted at /host)
@@ -26,6 +32,15 @@ type QuotaScriptConfig struct {
 	// directory. Set for HelperPod mode; NodeDeployment relies on an in-process
 	// mutex instead.
 	UseHostLock bool
+}
+
+// inodeLimit returns the value to interpolate for an inode limit. An unset
+// limit becomes "0", which both xfs_quota and setquota read as unlimited.
+func inodeLimit(value string) string {
+	if value == "" {
+		return "0"
+	}
+	return value
 }
 
 // quotaPaths resolves the parent and volume paths from cfg, applying
@@ -92,7 +107,13 @@ XFS_SOFT=%s
 XFS_HARD=%s
 EXT_SOFT=%s
 EXT_HARD=%s
-`, shellQuote(parent), shellQuote(volume), shellQuote(cfg.SoftLimitGrace), shellQuote(cfg.HardLimitGrace), shellQuote(extSoft), shellQuote(extHard))
+XFS_ISOFT=%s
+XFS_IHARD=%s
+EXT_ISOFT=%s
+EXT_IHARD=%s
+`, shellQuote(parent), shellQuote(volume), shellQuote(cfg.SoftLimitGrace), shellQuote(cfg.HardLimitGrace), shellQuote(extSoft), shellQuote(extHard),
+		shellQuote(inodeLimit(cfg.InodeSoftLimit)), shellQuote(inodeLimit(cfg.InodeHardLimit)),
+		shellQuote(inodeLimit(cfg.InodeSoftLimit)), shellQuote(inodeLimit(cfg.InodeHardLimit)))
 
 	return header + quotaLockPrologue(cfg.UseHostLock) + applyScriptBody
 }
@@ -120,13 +141,13 @@ if [[ "$FS" == "xfs" ]]; then
     PID=$(xfs_quota -x -c 'report -h' "$PARENT_PATH" 2>/dev/null | tail -2 | awk 'NR==1{print substr ($1,2)}+0' || echo "0")
     PID=$((PID + 1))
     xfs_quota -x -c "project -s -p $VOLUME_PATH $PID" "$PARENT_PATH"
-    xfs_quota -x -c "limit -p bsoft=$XFS_SOFT bhard=$XFS_HARD $PID" "$PARENT_PATH"
+    xfs_quota -x -c "limit -p bsoft=$XFS_SOFT bhard=$XFS_HARD isoft=$XFS_ISOFT ihard=$XFS_IHARD $PID" "$PARENT_PATH"
 elif [[ "$FS" == "ext2/ext3" ]]; then
     PID=$(repquota -P "$PARENT_PATH" 2>/dev/null | tail -3 | awk 'NR==1{print substr ($1,2)}+0' || echo "0")
     PID=$((PID + 1))
     chattr +P -p $PID "$VOLUME_PATH"
     # setquota -P expects plain numbers (KB blocks).
-    setquota -P $PID $EXT_SOFT $EXT_HARD 0 0 "$PARENT_PATH"
+    setquota -P $PID $EXT_SOFT $EXT_HARD $EXT_ISOFT $EXT_IHARD "$PARENT_PATH"
 else
     echo "Unsupported filesystem type: $FS"
     rm -rf "$VOLUME_PATH"
@@ -143,7 +164,7 @@ if [[ "$FS" == "xfs" ]]; then
     echo "projid=$ID"
     if [ -n "$ID" ] && [ "$ID" != "0" ]; then
         xfs_io -c "chproj -D 0" "$VOLUME_PATH" 2>/dev/null || true
-        xfs_quota -x -c "limit -p bsoft=0 bhard=0 $ID" "$PARENT_PATH" 2>/dev/null || true
+        xfs_quota -x -c "limit -p bsoft=0 bhard=0 isoft=0 ihard=0 $ID" "$PARENT_PATH" 2>/dev/null || true
     fi
 elif [[ "$FS" == "ext2/ext3" ]]; then
     ID=$(lsattr -pd "$VOLUME_PATH"/ 2>/dev/null | awk '{print $1}')

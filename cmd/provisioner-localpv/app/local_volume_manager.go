@@ -25,6 +25,8 @@ type VolumeRequest struct {
 	FsMode         string `json:"fsMode,omitempty"`
 	SoftLimitGrace string `json:"softLimitGrace,omitempty"`
 	HardLimitGrace string `json:"hardLimitGrace,omitempty"`
+	InodeSoftLimit string `json:"inodeSoftLimit,omitempty"`
+	InodeHardLimit string `json:"inodeHardLimit,omitempty"`
 	PVCStorage     int64  `json:"pvcStorage,omitempty"`
 }
 
@@ -155,7 +157,7 @@ func (vm *LocalVolumeManager) ApplyQuota(ctx context.Context, req *VolumeRequest
 	}
 
 	// Apply quota based on filesystem type
-	if err := vm.applyQuotaByFilesystem(ctx, parentDir, volumeDir, softLimitGrace, hardLimitGrace); err != nil {
+	if err := vm.applyQuotaByFilesystem(ctx, parentDir, volumeDir, softLimitGrace, hardLimitGrace, req.InodeSoftLimit, req.InodeHardLimit); err != nil {
 		return fmt.Errorf("failed to apply quota: %v", err)
 	}
 
@@ -261,7 +263,7 @@ func (vm *LocalVolumeManager) validateLimits(softLimitGrace, hardLimitGrace stri
 }
 
 // applyQuotaByFilesystem applies quota based on the filesystem type
-func (vm *LocalVolumeManager) applyQuotaByFilesystem(ctx context.Context, parentDir, volumeDir, softLimitGrace, hardLimitGrace string) error {
+func (vm *LocalVolumeManager) applyQuotaByFilesystem(ctx context.Context, parentDir, volumeDir, softLimitGrace, hardLimitGrace, inodeSoftLimit, inodeHardLimit string) error {
 	// Generate quota script using shared utility
 	// Node deployment mode accesses host filesystem via HostPathPrefix
 	script := GenerateQuotaApplyScript(QuotaScriptConfig{
@@ -269,6 +271,8 @@ func (vm *LocalVolumeManager) applyQuotaByFilesystem(ctx context.Context, parent
 		VolumeDir:      volumeDir,
 		SoftLimitGrace: softLimitGrace,
 		HardLimitGrace: hardLimitGrace,
+		InodeSoftLimit: inodeSoftLimit,
+		InodeHardLimit: inodeHardLimit,
 		HostPathPrefix: HostPathPrefix,
 	})
 
