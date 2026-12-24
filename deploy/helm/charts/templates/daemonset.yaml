@@ -53,7 +53,7 @@ spec:
         {{- if and .Values.localpv.privileged (not (hasKey $securityContext "privileged")) }}
         {{- $_ := set $securityContext "privileged" true }}
         {{- end }}
-        {{- if and $securityContext.privileged (hasKey $securityContext "allowPrivilegeEscalation") (not $securityContext.allowPrivilegeEscalation) }}
+        {{- if and $securityContext.privileged (eq (toString $securityContext.allowPrivilegeEscalation) "false") }}
         {{- fail "localpv.securityContext.allowPrivilegeEscalation=false cannot be used with a privileged container: also set localpv.privileged=false or localpv.securityContext.privileged=false" }}
         {{- end }}
         {{- with $securityContext }}
