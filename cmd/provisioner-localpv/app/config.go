@@ -116,6 +116,12 @@ const (
 	KeyQuotaSoftLimit = "softLimitGrace"
 	KeyQuotaHardLimit = "hardLimitGrace"
 
+	// KeyQuotaInodeSoftLimit and KeyQuotaInodeHardLimit are optional absolute
+	// inode limits applied alongside the block limits. Leaving them unset keeps
+	// the previous behaviour, where only the block limit is enforced.
+	KeyQuotaInodeSoftLimit = "inodeSoftLimit"
+	KeyQuotaInodeHardLimit = "inodeHardLimit"
+
 	// FilePermissions allows to define the default directory mode
 	// Example StorageClass snippet:
 	//    - name: FilePermissions

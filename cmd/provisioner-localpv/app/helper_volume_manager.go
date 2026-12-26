@@ -17,6 +17,8 @@ func newLocalVolumeRequest(pOpts *HelperPodOptions) *VolumeRequest {
 		FsMode:         pOpts.fsMode,
 		SoftLimitGrace: pOpts.softLimitGrace,
 		HardLimitGrace: pOpts.hardLimitGrace,
+		InodeSoftLimit: pOpts.inodeSoftLimit,
+		InodeHardLimit: pOpts.inodeHardLimit,
 		PVCStorage:     pOpts.pvcStorage,
 	}
 }

@@ -74,6 +74,12 @@ type HelperPodOptions struct {
 	//hardLimitGrace is the hard limit of quota on the project
 	hardLimitGrace string
 
+	//inodeSoftLimit is the optional soft inode limit of quota on the project
+	inodeSoftLimit string
+
+	//inodeHardLimit is the optional hard inode limit of quota on the project
+	inodeHardLimit string
+
 	//pvcStorage is the storage requested for pv
 	pvcStorage int64
 
@@ -295,6 +301,8 @@ func (p *Provisioner) createQuotaPod(ctx context.Context, pOpts *HelperPodOption
 		VolumeDir:      config.volumeDir,
 		SoftLimitGrace: config.pOpts.softLimitGrace,
 		HardLimitGrace: config.pOpts.hardLimitGrace,
+		InodeSoftLimit: config.pOpts.inodeSoftLimit,
+		InodeHardLimit: config.pOpts.inodeHardLimit,
 		HostPathPrefix: "",   // No prefix needed, /data is the mount point
 		UseHostLock:    true, // serialize project-ID allocation
 	})
