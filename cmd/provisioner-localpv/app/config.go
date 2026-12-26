@@ -520,8 +520,9 @@ func GetImagePullSecrets(s string) []corev1.LocalObjectReference {
 	}
 	arr := strings.Split(s, ",")
 	for _, item := range arr {
-		if len(item) > 0 {
-			l := corev1.LocalObjectReference{Name: strings.TrimSpace(item)}
+		name := strings.TrimSpace(item)
+		if len(name) > 0 {
+			l := corev1.LocalObjectReference{Name: name}
 			list = append(list, l)
 		}
 	}
