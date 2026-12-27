@@ -42,6 +42,7 @@ jobs:
     needs: ['preconditions', 'lint']
     if: needs.preconditions.outputs.run == 'true'
     permissions:
+      actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/tests.yml
@@ -71,11 +72,39 @@ jobs:
         with:
           context: .
           file: ./buildscripts/provisioner-localpv/provisioner-localpv.Dockerfile
-          push: false
-          load: false
           sbom: true
           provenance: mode=max
           platforms: linux/amd64, linux/arm64, linux/arm/v7, linux/ppc64le
+          # Not pushed: exported for the integration tests, and the preflight and FIPS checks.
+          outputs: type=oci,dest=${{ runner.temp }}/provisioner-localpv.tar
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: provisioner-localpv-image
+          path: ${{ runner.temp }}/provisioner-localpv.tar
+          retention-days: 1
+
+  openshift-preflight:
+    runs-on: ubuntu-latest
+    needs: ["provisioner-localpv"]
+    steps:
+      - uses: openebs/linux-utils/.github/actions/openshift-preflight@97371518f9997785298deb06c1425d1ced6186f0 # develop
+        with:
+          image-artifact: provisioner-localpv-image
+          image: ${{ runner.temp }}/provisioner-localpv.tar
+          platforms: linux/amd64
+          allowed-failures: RunAsNonRoot
+
+  fips-check:
+    runs-on: ubuntu-latest
+    needs: ["provisioner-localpv"]
+    steps:
+      - uses: openebs/linux-utils/.github/actions/fips-check@97371518f9997785298deb06c1425d1ced6186f0 # develop
+        with:
+          image-artifact: provisioner-localpv-image
+          image: ${{ runner.temp }}/provisioner-localpv.tar
+          go-binaries: /usr/local/bin/provisioner-localpv
+
   ci:
     if: ${{ success() || needs.preconditions.outputs.run == 'false' }}
     needs:
@@ -83,6 +112,8 @@ jobs:
       - lint
       - tests
       - provisioner-localpv
+      - openshift-preflight
+      - fips-check
     runs-on: ubuntu-latest
     steps:
       - name: CI succeeded

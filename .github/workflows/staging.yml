@@ -20,6 +20,7 @@ jobs:
   tests:
     needs: ["lint"]
     permissions:
+      actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/tests.yml
@@ -92,17 +93,27 @@ jobs:
         with:
           context: .
           file: ./buildscripts/provisioner-localpv/provisioner-localpv.Dockerfile
-          push: true
           sbom: true
           provenance: mode=max
           platforms: linux/amd64, linux/arm64, linux/arm/v7, linux/ppc64le
           tags: |
             ${{ steps.docker_meta.outputs.tags }}
+          # Push, and also export the same build for the integration tests to run.
+          outputs: |
+            type=registry
+            type=oci,dest=${{ runner.temp }}/provisioner-localpv.tar
           build-args: |
             DBUILD_DATE=${{ steps.date.outputs.DATE }}
             DBUILD_REPO_URL=https://github.com/openebs/dynamic-localpv-provisioner
             DBUILD_SITE_URL=https://openebs.io
             BRANCH=${{ env.BRANCH }}
+            IMAGE_TAG=${{ env.IMAGE_TAG }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: provisioner-localpv-image
+          path: ${{ runner.temp }}/provisioner-localpv.tar
+          retention-days: 1
 
   release-chart:
     runs-on: ubuntu-22.04

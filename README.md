@@ -97,6 +97,7 @@ Please check [here](./design/hostpath_localpv_provisioner.md) for the complete d
     - [x] `Filesystem` mode
     - [ ] `Block` mode
 - [x] [Volume Resize(Via Quotas)](./docs/tutorials/hostpath/xfs_quota/)
+- [x] [FIPS 140-3](./docs/fips.md)
 
 ## Inspiration/Credit
 
