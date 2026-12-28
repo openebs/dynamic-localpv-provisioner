@@ -36,6 +36,18 @@ func TestGetImagePullSecrets(t *testing.T) {
 			value:         " docker-secret, image-pull-secret ",
 			expectedValue: []corev1.LocalObjectReference{{Name: "docker-secret"}, {Name: "image-pull-secret"}},
 		},
+		"whitespace-only segment between values": {
+			value:         "secret1, , secret2",
+			expectedValue: []corev1.LocalObjectReference{{Name: "secret1"}, {Name: "secret2"}},
+		},
+		"trailing comma with whitespace": {
+			value:         "secret1, ",
+			expectedValue: []corev1.LocalObjectReference{{Name: "secret1"}},
+		},
+		"only commas and whitespace": {
+			value:         ", , ",
+			expectedValue: []corev1.LocalObjectReference{},
+		},
 	}
 	for k, v := range testCases {
 		v := v
