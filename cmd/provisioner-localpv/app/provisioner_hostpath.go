@@ -87,6 +87,8 @@ func (p *Provisioner) ProvisionHostPath(ctx context.Context, opts pvController.P
 	var (
 		softLimitGrace string
 		hardLimitGrace string
+		inodeSoftLimit string
+		inodeHardLimit string
 		pvcStorage     int64
 		enableQuota    = false
 	)
@@ -103,6 +105,8 @@ func (p *Provisioner) ProvisionHostPath(ctx context.Context, opts pvController.P
 		}
 		softLimitGrace = volumeConfig.getDataField(quotaKey, KeyQuotaSoftLimit)
 		hardLimitGrace = volumeConfig.getDataField(quotaKey, KeyQuotaHardLimit)
+		inodeSoftLimit = volumeConfig.getDataField(quotaKey, KeyQuotaInodeSoftLimit)
+		inodeHardLimit = volumeConfig.getDataField(quotaKey, KeyQuotaInodeHardLimit)
 		pvcStorage = opts.PVC.Spec.Resources.Requests.Storage().Value()
 		podOpts = &HelperPodOptions{
 			cmdsForPath:        initCmdsForPath,
@@ -115,6 +119,8 @@ func (p *Provisioner) ProvisionHostPath(ctx context.Context, opts pvController.P
 			imagePullSecrets:   imagePullSecrets,
 			softLimitGrace:     softLimitGrace,
 			hardLimitGrace:     hardLimitGrace,
+			inodeSoftLimit:     inodeSoftLimit,
+			inodeHardLimit:     inodeHardLimit,
 			pvcStorage:         pvcStorage,
 			hostNetwork:        hostNetwork,
 			imagePullPolicy:    imagePullPolicy,

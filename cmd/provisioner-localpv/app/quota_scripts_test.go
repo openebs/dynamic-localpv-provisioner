@@ -127,3 +127,53 @@ func TestGenerateQuotaCleanupScript_InjectionAttempt(t *testing.T) {
 		t.Errorf("expected single-quote escaping in output:\n%s", script)
 	}
 }
+
+// The XFS and ext4 commands always carry the inode columns, so a project that
+// only has a block limit keeps meaning "unlimited inodes" explicitly.
+func TestQuotaApplyScriptWritesInodeLimitsEvenWhenUnset(t *testing.T) {
+	script := GenerateQuotaApplyScript(QuotaScriptConfig{
+		ParentDir:      "/var/openebs/local",
+		VolumeDir:      "pvc-1234",
+		SoftLimitGrace: "1024k",
+		HardLimitGrace: "1024k",
+	})
+
+	if !strings.Contains(script, "isoft=$XFS_ISOFT ihard=$XFS_IHARD") {
+		t.Errorf("xfs quota command does not set inode limits:\n%s", script)
+	}
+	if !strings.Contains(script, `setquota -P $PID $EXT_SOFT $EXT_HARD $EXT_ISOFT $EXT_IHARD`) {
+		t.Errorf("ext4 quota command does not set inode limits:\n%s", script)
+	}
+	if !strings.Contains(script, "XFS_ISOFT='0'") || !strings.Contains(script, "EXT_IHARD='0'") {
+		t.Errorf("unset inode limits should default to 0:\n%s", script)
+	}
+}
+
+func TestQuotaApplyScriptUsesConfiguredInodeLimits(t *testing.T) {
+	script := GenerateQuotaApplyScript(QuotaScriptConfig{
+		ParentDir:      "/var/openebs/local",
+		VolumeDir:      "pvc-1234",
+		SoftLimitGrace: "1024k",
+		HardLimitGrace: "1024k",
+		InodeSoftLimit: "320000",
+		InodeHardLimit: "400000",
+	})
+
+	if !strings.Contains(script, "XFS_ISOFT='320000'") || !strings.Contains(script, "XFS_IHARD='400000'") {
+		t.Errorf("configured inode limits are missing from the script:\n%s", script)
+	}
+	if !strings.Contains(script, "EXT_ISOFT='320000'") || !strings.Contains(script, "EXT_IHARD='400000'") {
+		t.Errorf("configured inode limits are missing from the ext4 variables:\n%s", script)
+	}
+}
+
+func TestQuotaCleanupScriptResetsInodeLimits(t *testing.T) {
+	script := GenerateQuotaCleanupScript(QuotaScriptConfig{
+		ParentDir: "/var/openebs/local",
+		VolumeDir: "pvc-1234",
+	})
+
+	if !strings.Contains(script, "bsoft=0 bhard=0 isoft=0 ihard=0") {
+		t.Errorf("cleanup does not reset the inode limits:\n%s", script)
+	}
+}
