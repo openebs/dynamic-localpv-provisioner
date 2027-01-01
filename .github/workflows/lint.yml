@@ -65,7 +65,7 @@ jobs:
 
       - name: Lint Check
         if: inputs.branch-name
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           version: ${{ steps.golangci-lint.outputs.version }}
           args: ${{ steps.golangci-lint.outputs.args }}
